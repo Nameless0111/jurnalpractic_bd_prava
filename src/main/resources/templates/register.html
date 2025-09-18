@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>Регистрация</title>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('timeout')) {
+        alert('Ваша сессия истекла. Пожалуйста, войдите снова.');
+      }
+    });
+  </script>
+</head>
+<body>
+<div style="text-align:right">
+  <a href="/login">Войти</a>
+</div>
+<h1>Регистрация</h1>
+<div th:if="${error}" th:text="${error}" style="color:red;"></div>
+<form method="post" action="/register">
+  <label>Логин <input type="text" name="username" required></label>
+  <label>Пароль (мин. 8) <input type="password" name="password" required></label>
+  <label>Роль
+    <select name="role">
+      <option value="USER">USER</option>
+      <option value="MANAGER">MANAGER</option>
+      <option value="ADMIN">ADMIN</option>
+    </select>
+  </label>
+  <button type="submit">Зарегистрироваться</button>
+</form>
+</body>
+</html>
+
+

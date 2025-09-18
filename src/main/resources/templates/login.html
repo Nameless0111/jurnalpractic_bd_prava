@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>Вход</title>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('timeout')) {
+        alert('Ваша сессия истекла. Пожалуйста, войдите снова.');
+      }
+      if (urlParams.get('error')) {
+        alert('Неверный логин или пароль.');
+      }
+    });
+  </script>
+</head>
+<body>
+<h1>Вход</h1>
+<form method="post" action="/login">
+  <label>Логин <input type="text" name="username" required></label>
+  <label>Пароль <input type="password" name="password" required></label>
+  <button type="submit">Войти</button>
+</form>
+<p><a href="/register">Регистрация</a></p>
+</body>
+</html>
+
+

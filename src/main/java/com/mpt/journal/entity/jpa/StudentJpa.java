@@ -30,7 +30,7 @@ public class StudentJpa {
     @Column(name = "first_name", nullable = false, length = 100)
     private String firstName;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "group_id")
     private GroupJpa group;
 

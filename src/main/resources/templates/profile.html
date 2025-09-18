@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <meta charset="UTF-8">
+  <title>Профиль</title>
+  <script>
+    let inactivityTimer;
+    const INACTIVITY_TIMEOUT = 3 * 60 * 1000; // 3 минуты
+    const SESSION_TIMEOUT = 15 * 60 * 1000; // 15 минут
+    
+    function resetInactivityTimer() {
+      clearTimeout(inactivityTimer);
+      inactivityTimer = setTimeout(() => {
+        alert('Сессия завершена из-за неактивности. Вы будете перенаправлены на страницу входа.');
+        window.location.href = '/login?timeout';
+      }, INACTIVITY_TIMEOUT);
+    }
+    
+    function resetSessionTimer() {
+      setTimeout(() => {
+        alert('Сессия истекла. Вы будете перенаправлены на страницу входа.');
+        window.location.href = '/login?timeout';
+      }, SESSION_TIMEOUT);
+    }
+    
+    document.addEventListener('DOMContentLoaded', function() {
+      resetInactivityTimer();
+      resetSessionTimer();
+      
+      ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart'].forEach(event => {
+        document.addEventListener(event, resetInactivityTimer, true);
+      });
+    });
+  </script>
+</head>
+<body>
+<div style="text-align:right">
+  <a href="/logout">Выход</a>
+</div>
+<h1>Профиль</h1>
+
+<div sec:authorize="hasRole('ADMIN')">
+  <h3>Роль: ADMIN</h3>
+  <ul>
+    <li><a href="/admin">Панель администратора</a></li>
+    <li><a href="/user-management">Управление пользователями</a></li>
+    <li><a href="/groups">Группы</a></li>
+    <li><a href="/students">Студенты</a></li>
+    <li><a href="/subjects">Предметы</a></li>
+    <li><a href="/grades">Оценки</a></li>
+  </ul>
+</div>
+
+<div sec:authorize="hasRole('MANAGER') and !hasRole('ADMIN')">
+  <h3>Роль: MANAGER</h3>
+  <ul>
+    <li><a href="/manager">Раздел менеджера</a></li>
+    <li><a href="/subjects">Предметы</a></li>
+    <li><a href="/grades">Оценки</a></li>
+    <li><a href="/students">Студенты (просмотр)</a></li>
+  </ul>
+</div>
+
+<div sec:authorize="hasRole('USER') and !hasRole('ADMIN') and !hasRole('MANAGER')">
+  <h3>Роль: USER</h3>
+  <ul>
+    <li><a href="/user">Кабинет пользователя</a></li>
+    <li><a href="/students">Студенты (просмотр)</a></li>
+    <li><a href="/grades">Оценки (просмотр)</a></li>
+  </ul>
+</div>
+</body>
+</html>
+
+
