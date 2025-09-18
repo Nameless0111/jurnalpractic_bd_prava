@@ -1,12 +1,13 @@
 package com.mpt.journal.controller;
 
-import com.mpt.journal.model.GradeModel;
-import com.mpt.journal.model.StudentModel;
-import com.mpt.journal.model.SubjectModel;
-import com.mpt.journal.service.GradeService;
-import com.mpt.journal.service.StudentService;
-import com.mpt.journal.service.SubjectService;
+import com.mpt.journal.entity.jpa.GradeJpa;
+import com.mpt.journal.entity.jpa.StudentJpa;
+import com.mpt.journal.entity.jpa.SubjectJpa;
+import com.mpt.journal.service.jpa.GradeJpaService;
+import com.mpt.journal.service.jpa.StudentJpaService;
+import com.mpt.journal.service.jpa.SubjectJpaService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -19,101 +20,81 @@ import java.util.stream.Collectors;
 public class GradeController {
 
     @Autowired
-    private GradeService gradeService;
-    
+    private GradeJpaService gradeService;
     @Autowired
-    private StudentService studentService;
-    
+    private StudentJpaService studentService;
     @Autowired
-    private SubjectService subjectService;
+    private SubjectJpaService subjectService;
 
     @GetMapping("/grades")
-    public String getAllGrades(Model model,
-                              @RequestParam(defaultValue = "0") int page,
-                              @RequestParam(defaultValue = "10") int size,
-                              @RequestParam(required = false) String search,
-                              @RequestParam(required = false) String searchType) {
-        
-        List<GradeModel> grades;
-        
-        if (search != null && !search.trim().isEmpty() && searchType != null) {
-            try {
-                switch (searchType) {
-                    case "studentId":
-                        grades = gradeService.findGradesByStudentId(Integer.parseInt(search));
-                        break;
-                    case "subjectId":
-                        grades = gradeService.findGradesBySubjectId(Integer.parseInt(search));
-                        break;
-                    case "grade":
-                        grades = gradeService.findGradesByGrade(Integer.parseInt(search));
-                        break;
-                    case "date":
-                        grades = gradeService.findGradesByDate(search);
-                        break;
-                    default:
-                        grades = gradeService.findAllGrades();
-                }
-            } catch (NumberFormatException e) {
-                grades = gradeService.findAllGrades();
-            }
-        } else {
-            grades = gradeService.findGradesWithPagination(page, size);
-        }
-        
-        long totalCount = gradeService.getTotalGradesCount();
-        int totalPages = (int) Math.ceil((double) totalCount / size);
-        
-        model.addAttribute("grades", grades);
+    public String list(Model model,
+                       @RequestParam(defaultValue = "0") int page,
+                       @RequestParam(defaultValue = "10") int size,
+                       @RequestParam(required = false) Integer grade) {
+
+        Page<GradeJpa> pageData = (grade != null)
+                ? gradeService.searchByExactGrade(grade, page, size)
+                : gradeService.page(page, size);
+
+        model.addAttribute("grades", pageData.getContent());
         model.addAttribute("currentPage", page);
-        model.addAttribute("totalPages", totalPages);
-        model.addAttribute("totalCount", totalCount);
-        model.addAttribute("search", search);
-        model.addAttribute("searchType", searchType);
-        
+        model.addAttribute("totalPages", pageData.getTotalPages());
+        model.addAttribute("totalCount", pageData.getTotalElements());
+        model.addAttribute("searchGrade", grade);
+
+        List<StudentJpa> students = studentService.page(0, 1000, "id", "asc").getContent();
+        List<SubjectJpa> subjects = subjectService.page(0, 1000).getContent();
+        model.addAttribute("students", students);
+        model.addAttribute("subjects", subjects);
+
         return "gradeList";
     }
 
     @PostMapping("/grades/add")
-    public String addGrade(@RequestParam int studentId,
-                          @RequestParam int subjectId,
-                          @RequestParam int grade,
-                          @RequestParam String date) {
-        GradeModel newGrade = new GradeModel(0, studentId, subjectId, grade, date);
-        gradeService.addGrade(newGrade);
+    public String add(@RequestParam Long studentId,
+                      @RequestParam Long subjectId,
+                      @RequestParam Integer grade) {
+        GradeJpa g = new GradeJpa();
+        studentService.findById(studentId).ifPresent(g::setStudent);
+        subjectService.findById(subjectId).ifPresent(g::setSubject);
+        g.setGrade(grade);
+        gradeService.create(g);
         return "redirect:/grades";
     }
 
     @PostMapping("/grades/update")
-    public String updateGrade(@RequestParam int id,
-                             @RequestParam int studentId,
-                             @RequestParam int subjectId,
-                             @RequestParam int grade,
-                             @RequestParam String date) {
-        GradeModel updatedGrade = new GradeModel(id, studentId, subjectId, grade, date);
-        gradeService.updateGrade(updatedGrade);
+    public String update(@RequestParam Long id,
+                         @RequestParam Long studentId,
+                         @RequestParam Long subjectId,
+                         @RequestParam Integer grade) {
+        gradeService.findById(id).ifPresent(g -> {
+            studentService.findById(studentId).ifPresent(g::setStudent);
+            subjectService.findById(subjectId).ifPresent(g::setSubject);
+            g.setGrade(grade);
+            gradeService.update(g);
+        });
         return "redirect:/grades";
     }
 
     @PostMapping("/grades/delete")
-    public String deleteGrade(@RequestParam int id) {
-        gradeService.deleteGrade(id);
+    public String delete(@RequestParam Long id) {
+        gradeService.physicalDelete(id);
         return "redirect:/grades";
     }
 
     @PostMapping("/grades/logical-delete")
-    public String logicalDeleteGrade(@RequestParam int id) {
-        gradeService.logicalDeleteGrade(id);
+    public String logicalDelete(@RequestParam Long id) {
+        gradeService.logicalDelete(id);
         return "redirect:/grades";
     }
 
     @PostMapping("/grades/bulk-delete")
-    public String bulkDeleteGrades(@RequestParam String ids) {
-        List<Integer> idList = Arrays.stream(ids.split(","))
+    public String bulkLogical(@RequestParam String ids) {
+        List<Long> idList = Arrays.stream(ids.split(","))
                 .map(String::trim)
-                .map(Integer::parseInt)
+                .map(Long::parseLong)
                 .collect(Collectors.toList());
-        gradeService.logicalDeleteGrades(idList);
+        idList.forEach(gradeService::logicalDelete);
         return "redirect:/grades";
     }
 }

@@ -23,14 +23,7 @@
 <div class="search-section">
   <h3>Поиск и фильтрация</h3>
   <form method="get" action="/grades">
-    <input type="text" name="search" th:value="${search}" placeholder="Введите поисковый запрос">
-    <select name="searchType">
-      <option value="">Выберите тип поиска</option>
-      <option value="studentId" th:selected="${searchType == 'studentId'}">По ID студента</option>
-      <option value="subjectId" th:selected="${searchType == 'subjectId'}">По ID предмета</option>
-      <option value="grade" th:selected="${searchType == 'grade'}">По оценке</option>
-      <option value="date" th:selected="${searchType == 'date'}">По дате</option>
-    </select>
+    <input type="number" name="grade" min="1" max="5" th:value="${searchGrade}" placeholder="Оценка 1-5">
     <button type="submit">Поиск</button>
     <a href="/grades">Сбросить</a>
   </form>
@@ -40,10 +33,19 @@
 <div class="form-section">
   <h3>Добавить оценку</h3>
   <form action="/grades/add" method="post">
-    <input type="number" name="studentId" placeholder="ID студента" required>
-    <input type="number" name="subjectId" placeholder="ID предмета" required>
+    <select name="studentId" required>
+      <option value="" disabled selected>Выберите студента</option>
+      <option th:each="s : ${students}"
+              th:value="${s.id}"
+              th:text="${s.name + ' ' + s.lastName}"></option>
+    </select>
+    <select name="subjectId" required>
+      <option value="" disabled selected>Выберите предмет</option>
+      <option th:each="s : ${subjects}"
+              th:value="${s.id}"
+              th:text="${s.name}"></option>
+    </select>
     <input type="number" name="grade" placeholder="Оценка (1-5)" min="1" max="5" required>
-    <input type="date" name="date" required>
     <button type="submit">Добавить оценку</button>
   </form>
 </div>
@@ -73,17 +75,26 @@
   <tbody>
     <tr th:each="grade : ${grades}">
       <td th:text="${grade.id}"></td>
-      <td th:text="${grade.studentId}"></td>
-      <td th:text="${grade.subjectId}"></td>
+      <td th:text="${grade.student != null ? grade.student.id : ''}"></td>
+      <td th:text="${grade.subject != null ? grade.subject.id : ''}"></td>
       <td th:text="${grade.grade}"></td>
-      <td th:text="${grade.date}"></td>
+      <td th:text="${grade.gradeDate}"></td>
       <td>
         <form action="/grades/update" method="post" style="display:inline;">
           <input type="hidden" name="id" th:value="${grade.id}"/>
-          <input type="number" name="studentId" th:value="${grade.studentId}" required/>
-          <input type="number" name="subjectId" th:value="${grade.subjectId}" required/>
+          <select name="studentId" required>
+            <option th:each="s : ${students}"
+                    th:value="${s.id}"
+                    th:selected="${grade.student != null and s.id == grade.student.id}"
+                    th:text="${s.name + ' ' + s.lastName}"></option>
+          </select>
+          <select name="subjectId" required>
+            <option th:each="s : ${subjects}"
+                    th:value="${s.id}"
+                    th:selected="${grade.subject != null and s.id == grade.subject.id}"
+                    th:text="${s.name}"></option>
+          </select>
           <input type="number" name="grade" th:value="${grade.grade}" min="1" max="5" required/>
-          <input type="date" name="date" th:value="${grade.date}" required/>
           <button type="submit">Обновить</button>
         </form>
         <form action="/grades/logical-delete" method="post" style="display:inline;">

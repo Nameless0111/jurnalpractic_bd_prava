@@ -23,12 +23,7 @@
 <div class="search-section">
   <h3>Поиск и фильтрация</h3>
   <form method="get" action="/subjects">
-    <input type="text" name="search" th:value="${search}" placeholder="Введите поисковый запрос">
-    <select name="searchType">
-      <option value="">Выберите тип поиска</option>
-      <option value="name" th:selected="${searchType == 'name'}">По названию</option>
-      <option value="description" th:selected="${searchType == 'description'}">По описанию</option>
-    </select>
+    <input type="text" name="search" th:value="${search}" placeholder="Поиск по названию">
     <button type="submit">Поиск</button>
     <a href="/subjects">Сбросить</a>
   </form>

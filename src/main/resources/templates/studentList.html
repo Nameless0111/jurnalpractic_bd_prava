@@ -43,6 +43,12 @@
     <input type="text" name="name" placeholder="Имя" required>
     <input type="text" name="lastName" placeholder="Фамилия" required>
     <input type="text" name="firstName" placeholder="Отчество" required>
+    <select name="groupId">
+      <option value="">Без группы</option>
+      <option th:each="g : ${groups}"
+              th:value="${g.id}"
+              th:text="${g.name}"></option>
+    </select>
     <button type="submit">Добавить студента</button>
   </form>
 </div>
@@ -81,6 +87,13 @@
           <input type="text" name="name" placeholder="Имя" th:value="${student.name}" required/>
           <input type="text" name="lastName" placeholder="Фамилия" th:value="${student.lastName}" required/>
           <input type="text" name="firstName" placeholder="Отчество" th:value="${student.firstName}" required/>
+          <select name="groupId">
+            <option value="">Без группы</option>
+            <option th:each="g : ${groups}"
+                    th:value="${g.id}"
+                    th:selected="${student.group != null and g.id == student.group.id}"
+                    th:text="${g.name}"></option>
+          </select>
           <button type="submit">Обновить</button>
         </form>
         <form action="/students/logical-delete" method="post" style="display:inline;">

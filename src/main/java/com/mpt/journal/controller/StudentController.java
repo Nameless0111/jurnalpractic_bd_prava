@@ -1,8 +1,11 @@
 package com.mpt.journal.controller;
 
-import com.mpt.journal.model.StudentModel;
-import com.mpt.journal.service.StudentService;
+import com.mpt.journal.entity.jpa.GroupJpa;
+import com.mpt.journal.entity.jpa.StudentJpa;
+import com.mpt.journal.service.jpa.GroupJpaService;
+import com.mpt.journal.service.jpa.StudentJpaService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -17,76 +20,99 @@ import java.util.stream.Collectors;
 public class StudentController {
 
     @Autowired
-    private StudentService studentService;
+    private StudentJpaService studentService;
+
+    @Autowired
+    private GroupJpaService groupService;
 
     @GetMapping("/students")
     public String getAllStudents(Model model,
                                 @RequestParam(defaultValue = "0") int page,
                                 @RequestParam(defaultValue = "10") int size,
                                 @RequestParam(required = false) String search,
-                                @RequestParam(required = false) String searchType) {
-        
-        List<StudentModel> students;
-        
+                                @RequestParam(required = false) String searchType,
+                                @RequestParam(defaultValue = "id") String sortBy,
+                                @RequestParam(defaultValue = "asc") String dir) {
+
+        Page<StudentJpa> pageData;
         if (search != null && !search.trim().isEmpty() && searchType != null) {
             switch (searchType) {
                 case "name":
-                    students = studentService.findStudentsByName(search);
+                    pageData = studentService.searchByName(search, page, size);
                     break;
                 case "lastName":
-                    students = studentService.findStudentsByLastName(search);
+                    pageData = studentService.searchByLastName(search, page, size);
                     break;
                 case "firstName":
-                    students = studentService.findStudentsByFirstName(search);
+                    pageData = studentService.searchByFirstName(search, page, size);
                     break;
                 default:
-                    students = studentService.findAllStudent();
+                    pageData = studentService.page(page, size, sortBy, dir);
             }
         } else {
-            students = studentService.findStudentsWithPagination(page, size);
+            pageData = studentService.page(page, size, sortBy, dir);
         }
-        
-        long totalCount = studentService.getTotalStudentsCount();
-        int totalPages = (int) Math.ceil((double) totalCount / size);
-        
-        model.addAttribute("students", students);
+
+        model.addAttribute("students", pageData.getContent());
         model.addAttribute("currentPage", page);
-        model.addAttribute("totalPages", totalPages);
-        model.addAttribute("totalCount", totalCount);
+        model.addAttribute("totalPages", pageData.getTotalPages());
+        model.addAttribute("totalCount", pageData.getTotalElements());
         model.addAttribute("search", search);
         model.addAttribute("searchType", searchType);
-        
+        model.addAttribute("sortBy", sortBy);
+        model.addAttribute("dir", dir);
+
+        List<GroupJpa> groups = groupService.page(0, 1000).getContent();
+        model.addAttribute("groups", groups);
+
         return "studentList";
     }
 
     @PostMapping("/students/add")
     public String addStudent(@RequestParam String name,
                              @RequestParam String lastName,
-                             @RequestParam String firstName) {
-        StudentModel newStudent = new StudentModel(0, name, lastName, firstName, ""); // тут мы получаем данные с главных полей, id задается автоматически из нашего репозитория
-        studentService.addStudent(newStudent); // добавление студента в оперативную память(после перезапуска проекта, все данные стираются)
-        return "redirect:/students"; // Здесь мы с вами используем redirect на наш GetMapping, чтобы не создавать много однотипных страниц, считай просто презагружаем страницу с новыми данными
+                             @RequestParam String firstName,
+                             @RequestParam(required = false) Long groupId) {
+        StudentJpa s = new StudentJpa();
+        s.setName(name);
+        s.setLastName(lastName);
+        s.setFirstName(firstName);
+        if (groupId != null) {
+            groupService.findById(groupId).ifPresent(s::setGroup);
+        }
+        studentService.create(s);
+        return "redirect:/students";
     }
 
     @PostMapping("/students/update")
-    public String updateStudent(@RequestParam int id,
+    public String updateStudent(@RequestParam Long id,
                                 @RequestParam String name,
                                 @RequestParam String lastName,
-                                @RequestParam String firstName) {
-        StudentModel updatedStudent = new StudentModel(id, name, lastName, firstName, ""); // Получаем новые данные из полей для обновления
-        studentService.updateStudent(updatedStudent); // Ссылаемся на наш сервис для обновления по id
-        return "redirect:/students"; // Здесь мы с вами используем redirect на наш GetMapping, чтобы не создавать много однотипных страниц, считай просто презагружаем страницу с новыми данными
+                                @RequestParam String firstName,
+                                @RequestParam(required = false) Long groupId) {
+        studentService.findById(id).ifPresent(s -> {
+            s.setName(name);
+            s.setLastName(lastName);
+            s.setFirstName(firstName);
+            if (groupId != null) {
+                groupService.findById(groupId).ifPresent(s::setGroup);
+            } else {
+                s.setGroup(null);
+            }
+            studentService.update(s);
+        });
+        return "redirect:/students";
     }
 
     @PostMapping("/students/delete")
-    public String deleteStudent(@RequestParam int id) {
-        studentService.deleteStudent(id); // Физическое удаление
+    public String deleteStudent(@RequestParam Long id) {
+        studentService.physicalDelete(id);
         return "redirect:/students";
     }
 
     @PostMapping("/students/logical-delete")
-    public String logicalDeleteStudent(@RequestParam int id) {
-        studentService.logicalDeleteStudent(id); // Логическое удаление
+    public String logicalDeleteStudent(@RequestParam Long id) {
+        studentService.logicalDelete(id);
         return "redirect:/students";
     }
 
@@ -96,7 +122,7 @@ public class StudentController {
                 .map(String::trim)
                 .map(Integer::parseInt)
                 .collect(Collectors.toList());
-        studentService.logicalDeleteStudents(idList); // Множественное логическое удаление
+        idList.forEach(i -> studentService.logicalDelete(Long.valueOf(i)));
         return "redirect:/students";
     }
 
@@ -107,7 +133,7 @@ public class StudentController {
                 .map(Integer::parseInt)
                 .collect(Collectors.toList());
         for (Integer id : idList) {
-            studentService.deleteStudent(id); // Множественное физическое удаление
+            studentService.physicalDelete(Long.valueOf(id));
         }
         return "redirect:/students";
     }
